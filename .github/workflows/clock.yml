@@ -1,0 +1,40 @@
+name: Hourly tick for Crew Cubed
+
+# jayzizi/crewcubed is a fork of rerun-build/rerun, and GitHub never runs scheduled
+# workflows in a fork. This repo is not a fork: once an hour it asks crewcubed to run
+# its follow-Rerun job, which does the real work.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+concurrency:
+  group: crewcubed-clock
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask crewcubed to follow Rerun
+        env:
+          GH_TOKEN: ${{ secrets.CREW_CUBED_CLOCK_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Secret CREW_CUBED_CLOCK_TOKEN is not set in jayzizi/crewcubed-clock."
+            exit 1
+          fi
+          gh workflow run crew-cubed-follow-rerun.yml -R jayzizi/crewcubed --ref dev
+          echo "Asked jayzizi/crewcubed to run crew-cubed-follow-rerun.yml on dev."
+
+      # GitHub switches off schedules in a public repo after 60 days without a commit.
+      # Re-enabling the workflow through the API resets that timer.
+      - name: Keep this schedule alive
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/clock.yml/enable"
