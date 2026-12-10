@@ -2,7 +2,7 @@ name: Hourly tick for Crew Cubed
 
 # jayzizi/crewcubed is a fork of rerun-build/rerun, and GitHub never runs scheduled
 # workflows in a fork. This repo is not a fork: once an hour it asks crewcubed to run
-# its follow-Rerun job, which does the real work.
+# its follow-Rerun job, which does the real work, and once a day its Crew Campus canary.
 on:
   schedule:
     - cron: '23 * * * *'
@@ -30,6 +30,26 @@ jobs:
           fi
           gh workflow run crew-cubed-follow-rerun.yml -R jayzizi/crewcubed --ref dev
           echo "Asked jayzizi/crewcubed to run crew-cubed-follow-rerun.yml on dev."
+
+      # From 05:00 UTC, the first tick that finds no canary run started today starts one,
+      # so a late or skipped tick does not cost a day.
+      - name: Ask crewcubed to run the Crew Campus canary once a day
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.CREW_CUBED_CLOCK_TOKEN }}
+        run: |
+          if [ "$(date -u +%H)" -lt 5 ]; then
+            echo "Before 05:00 UTC: the canary waits."
+            exit 0
+          fi
+          today="$(date -u +%F)"
+          last="$(gh run list -R jayzizi/crewcubed --workflow crew-cubed-campus-canary.yml -L 1 --json createdAt --jq '.[0].createdAt // ""')"
+          if [ "${last:0:10}" = "$today" ]; then
+            echo "The canary already ran today ($last)."
+            exit 0
+          fi
+          gh workflow run crew-cubed-campus-canary.yml -R jayzizi/crewcubed --ref dev
+          echo "Asked jayzizi/crewcubed to run crew-cubed-campus-canary.yml on dev."
 
       # GitHub switches off schedules in a public repo after 60 days without a commit.
       # Re-enabling the workflow through the API resets that timer.
