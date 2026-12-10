@@ -44,11 +44,11 @@ class FakeAPI:
         raise AssertionError('unexpected call %s %s' % (method, path))
 
 
-def run(api, apply=True, seed=1):
+def run(api, apply=True, seed=1, since=None, until=None):
     cc.call = api
     out = io.StringIO()
     with redirect_stdout(out):
-        n = cc.run(apply, now=NOW, rng=random.Random(seed))
+        n = cc.run(apply, now=NOW, rng=random.Random(seed), since=since, until=until)
     return n, out.getvalue()
 
 
@@ -113,6 +113,26 @@ class CubeChecker(unittest.TestCase):
         _, out = run(api)
         for word in ('Acme', 'Secret', 'chase', 'grace', 'leo', 'Chase', 'Grace', 'Leo'):
             self.assertNotIn(word, out)
+
+
+    def test_acts_once_across_runs_even_if_picture_removed(self):
+        t = lambda h, m=0: dt.datetime(2026, 12, 10, h, m, tzinfo=dt.timezone.utc)
+        api = FakeAPI([{'id': 1, 'status': 'active'}], {'1': [agent('a', '2026-12-10T11:05:00Z')]}, self.lib)
+        run(api, since=t(11), until=t(11, 10))
+        self.assertEqual(len(api.patches), 1)
+        del api.agents['1'][0]['look']['image']  # the customer removes the cube
+        run(api, since=t(11, 10), until=t(11, 20))
+        self.assertEqual(len(api.patches), 1)
+
+    def test_window_edges(self):
+        t = lambda h, m=0: dt.datetime(2026, 12, 10, h, m, tzinfo=dt.timezone.utc)
+        api = FakeAPI([{'id': 1, 'status': 'active'}],
+                      {'1': [agent('before', '2026-12-10T10:59:59Z'), agent('start', '2026-12-10T11:00:00Z'),
+                             agent('end', '2026-12-10T11:10:00Z')]}, self.lib)
+        run(api, since=t(11), until=t(11, 10))
+        self.assertEqual([p[1] for p in api.patches], ['start'])
+        run(api, since=t(11, 10), until=t(11, 20))
+        self.assertEqual(sorted(p[1] for p in api.patches), ['end', 'start'])
 
 
 if __name__ == '__main__':

@@ -2,10 +2,16 @@
 """Give every new Crew Cubed coworker a cube picture instead of initials.
 
 The platform gives a new coworker two initials. On each clock tick this looks through every
-workspace of the Crew Cubed organization for coworkers created in the last WINDOW_HOURS that
-still have no picture, and gives each one a random cube from the organization's coworker image
-library, preferring cubes that workspace does not wear yet. A coworker older than the window is
-never touched, so a picture a customer removes or changes later stays as they left it.
+workspace of the Crew Cubed organization for coworkers created in this run's window that still
+have no picture, and gives each one a random cube from the organization's coworker image
+library, preferring cubes that workspace does not wear yet.
+
+It acts on each coworker once (Jason 2026-12-10). The window runs from --since (when the last
+run that finished this step started) up to --until (when this run's step started), so the
+windows of two runs never overlap and every coworker falls in exactly one. After that run, a
+picture the customer removes or changes stays as they left it. The clock reads both times from
+GitHub's run history, so nothing is stored. Without --since the window is the last
+WINDOW_HOURS.
 
 Dry run unless --apply. Needs CREWCUBED_ORG_KEY (an organization key). This repo is public and so
 are its run logs: print counts only, never a workspace, coworker or picture name.
@@ -53,9 +59,7 @@ def picture_of(coworker):
 
 def created(coworker):
     s = coworker.get('created_at') or coworker.get('createdAt')
-    if not s:
-        return None
-    return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    return when(s) if s else None
 
 
 def pick(cubes, worn, rng):
@@ -63,15 +67,20 @@ def pick(cubes, worn, rng):
     return rng.choice(fresh or cubes)
 
 
-def run(apply, now=None, rng=None):
+def when(s):
+    return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+
+
+def run(apply, now=None, rng=None, since=None, until=None):
     now = now or dt.datetime.now(dt.timezone.utc)
+    until = until or now
+    since = since or until - dt.timedelta(hours=WINDOW_HOURS)
     rng = rng or random.Random()
     lib = call('GET', '/organization/coworker-images').get('images', [])
     cubes = [i['id'] for i in lib if i.get('name') not in NOT_CUBES]
     if not cubes:
         print('No cube pictures in the image library: nothing to give.')
         return {'workspaces': 0, 'new': 0, 'given': 0, 'failed': 0}
-    since = now - dt.timedelta(hours=WINDOW_HOURS)
     n = {'workspaces': 0, 'new': 0, 'given': 0, 'failed': 0}
     for ws in workspaces():
         if ws.get('externalId') == STUDIO or ws.get('status') not in (None, 'active', 'ready'):
@@ -80,8 +89,8 @@ def run(apply, now=None, rng=None):
         agents = call('GET', '/workspaces/%s/coworkers' % ws['id']).get('agents', [])
         worn = {picture_of(a) for a in agents if picture_of(a)}
         for a in agents:
-            when = created(a)
-            if picture_of(a) or not when or when < since:
+            made = created(a)
+            if picture_of(a) or not made or not since <= made < until:
                 continue
             n['new'] += 1
             cube = pick(cubes, worn, rng)
@@ -103,11 +112,18 @@ def run(apply, now=None, rng=None):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--apply', action='store_true', help='set the pictures (default: dry run)')
+    ap.add_argument('--since', default='', help='window start, ISO time (default: --until minus %d hours)' % WINDOW_HOURS)
+    ap.add_argument('--until', default='', help='window end, ISO time (default: now)')
     a = ap.parse_args()
     if not os.environ.get('CREWCUBED_ORG_KEY'):
         print('CREWCUBED_ORG_KEY is not set: the cube checker is off.')
         return 0
-    n = run(a.apply)
+    until = when(a.until) if a.until else None
+    since = when(a.since) if a.since else None
+    if since and until and since >= until:
+        print('The window is empty: nothing to do.')
+        return 0
+    n = run(a.apply, since=since, until=until)
     return 1 if n['failed'] else 0
 
 

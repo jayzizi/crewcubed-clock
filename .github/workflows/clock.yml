@@ -18,6 +18,7 @@ on:
 
 permissions:
   actions: write
+  contents: read
 
 concurrency:
   group: crewcubed-clock
@@ -71,7 +72,8 @@ jobs:
           echo "Asked jayzizi/crewcubed to run crew-cubed-campus-canary.yml on dev."
 
       # A new coworker gets two initials; give it a cube from our image library instead.
-      # Only coworkers made in the last 6 hours with no picture; the log shows counts only.
+      # Each coworker is handled once: this run takes the ones made after the last run that
+      # finished this step started, and before this step started. The log shows counts only.
       - name: Check out the cube checker
         if: always()
         uses: actions/checkout@v4
@@ -79,7 +81,20 @@ jobs:
         if: always()
         env:
           CREWCUBED_ORG_KEY: ${{ secrets.CREWCUBED_ORG_KEY }}
-        run: python3 cube_checker.py --apply
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          step='Run the cube checker'
+          until=$(gh run view "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" --json jobs \
+            --jq ".jobs[0].steps[] | select(.name==\"$step\") | .startedAt")
+          since=''
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" -w clock.yml -L 40 --json databaseId --jq '.[].databaseId'); do
+            [ "$id" = "$GITHUB_RUN_ID" ] && continue
+            since=$(gh run view "$id" -R "$GITHUB_REPOSITORY" --json jobs \
+              --jq ".jobs[0].steps[] | select(.name==\"$step\" and .conclusion==\"success\") | .startedAt")
+            [ -n "$since" ] && break
+          done
+          echo "Window: ${since:-the last 6 hours} to ${until:-now}."
+          python3 cube_checker.py --apply ${since:+--since "$since"} ${until:+--until "$until"}
 
       # GitHub switches off schedules in a public repo after 60 days without a commit.
       # Re-enabling the workflow through the API resets that timer.

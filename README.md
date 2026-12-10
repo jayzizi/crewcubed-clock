@@ -29,10 +29,15 @@ repository `jayzizi/crewcubed` with **Actions: Read and write**. Nothing else.
 ## Cube pictures for new coworkers
 
 The platform gives a new coworker two initials. `cube_checker.py` runs on every tick and gives
-each coworker made in the last 6 hours that still has no picture a random cube from the Crew
-Cubed organization's coworker image library (never Zee, Otto, Ruby or Magnus), preferring cubes
-that workspace does not wear yet. Older coworkers are never touched, so a picture a customer
-changes or removes stays as they left it. The Template Studio workspace is skipped.
+each new coworker that still has no picture a random cube from the Crew Cubed organization's
+coworker image library (never Zee, Otto, Ruby or Magnus), preferring cubes that workspace does
+not wear yet. The Template Studio workspace is skipped.
+
+It acts on each coworker once. A run takes the coworkers made after the last run that finished
+the cube step started, and before its own cube step started; both times come from this repo's
+run history, so no list of coworkers is kept anywhere. After its one turn, a picture the
+customer picks, changes or removes stays as they left it. With no earlier run to go by, it takes
+the last 6 hours.
 
 It needs the secret `CREWCUBED_ORG_KEY` (the Crew Cubed organization key). Without it the step
 prints that the checker is off and passes. This repo and its logs are public: the script prints
