@@ -1,7 +1,7 @@
 # crewcubed-clock
 
-Once an hour (minute 23, UTC) this repo asks `jayzizi/crewcubed` to run its
-`crew-cubed-follow-rerun.yml` job. That job checks whether Rerun shipped a new
+Every 10 minutes this repo checks when `jayzizi/crewcubed` last ran its
+`crew-cubed-follow-rerun.yml` job. If that was more than 50 minutes ago, it asks crewcubed to run it again. That job checks whether Rerun shipped a new
 desktop version and, if every check passes, releases the matching Crew Cubed desktop app.
 
 Once a day, at the first tick from 05:00 UTC that finds no run from that day, it also asks
@@ -9,7 +9,9 @@ crewcubed to run `crew-cubed-campus-canary.yml`, which warns when Rerun's next c
 break Crew Campus. It pushes, tags and releases nothing.
 
 Why a separate repo: `jayzizi/crewcubed` is a fork of `rerun-build/rerun`, and GitHub does
-not run scheduled workflows in forks. This repo is not a fork, so its schedule runs.
+not run scheduled workflows in forks. This repo is not a fork, so its schedule runs. GitHub still skips many scheduled runs of a
+quiet repo, which is why it checks every 10 minutes: one check that lands is enough. The
+follow job still runs about once an hour. A manual run with `force` starts it at once.
 
 ## Setup
 

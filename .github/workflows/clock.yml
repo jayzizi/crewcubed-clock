@@ -1,12 +1,19 @@
 name: Hourly tick for Crew Cubed
 
-# jayzizi/crewcubed is a fork of rerun-build/rerun, and GitHub never runs scheduled
-# workflows in a fork. This repo is not a fork: once an hour it asks crewcubed to run
-# its follow-Rerun job, which does the real work, and once a day its Crew Campus canary.
+# jayzizi/crewcubed is a fork of rerun-build/rerun, and GitHub rarely runs scheduled
+# workflows in a fork. This repo is not a fork: it asks crewcubed to run its follow-Rerun
+# job, which does the real work, and once a day its Crew Campus canary. GitHub also skips
+# many scheduled runs of a quiet repo, so this checks every 10 minutes and starts the
+# follow job only when it has not started for 50 minutes.
 on:
   schedule:
-    - cron: '23 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
+    inputs:
+      force:
+        description: Start the follow job even if it started in the last 50 minutes
+        type: boolean
+        default: false
 
 permissions:
   actions: write
@@ -27,6 +34,17 @@ jobs:
           if [ -z "$GH_TOKEN" ]; then
             echo "::error::Secret CREW_CUBED_CLOCK_TOKEN is not set in jayzizi/crewcubed-clock."
             exit 1
+          fi
+          if [ "${{ inputs.force }}" != "true" ]; then
+            last=$(gh run list -R jayzizi/crewcubed -w crew-cubed-follow-rerun.yml -L 1 --json createdAt --jq '.[0].createdAt // empty')
+            if [ -n "$last" ]; then
+              age=$(( ($(date -u +%s) - $(date -u -d "$last" +%s)) / 60 ))
+              if [ "$age" -lt 50 ]; then
+                echo "The follow job last started $age minutes ago ($last): nothing to do."
+                exit 0
+              fi
+              echo "The follow job last started $age minutes ago ($last)."
+            fi
           fi
           gh workflow run crew-cubed-follow-rerun.yml -R jayzizi/crewcubed --ref dev
           echo "Asked jayzizi/crewcubed to run crew-cubed-follow-rerun.yml on dev."
