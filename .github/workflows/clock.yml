@@ -2,7 +2,8 @@ name: Hourly tick for Crew Cubed
 
 # jayzizi/crewcubed is a fork of rerun-build/rerun, and GitHub rarely runs scheduled
 # workflows in a fork. This repo is not a fork: it asks crewcubed to run its follow-Rerun
-# job, which does the real work, and once a day its Crew Campus canary. GitHub also skips
+# job, which does the real work, and once a day its Crew Campus canary. It also gives new
+# Crew Cubed coworkers a cube picture (cube_checker.py). GitHub also skips
 # many scheduled runs of a quiet repo, so this checks every 10 minutes and starts the
 # follow job only when it has not started for 50 minutes.
 on:
@@ -68,6 +69,17 @@ jobs:
           fi
           gh workflow run crew-cubed-campus-canary.yml -R jayzizi/crewcubed --ref dev
           echo "Asked jayzizi/crewcubed to run crew-cubed-campus-canary.yml on dev."
+
+      # A new coworker gets two initials; give it a cube from our image library instead.
+      # Only coworkers made in the last 6 hours with no picture; the log shows counts only.
+      - name: Check out the cube checker
+        if: always()
+        uses: actions/checkout@v4
+      - name: Run the cube checker
+        if: always()
+        env:
+          CREWCUBED_ORG_KEY: ${{ secrets.CREWCUBED_ORG_KEY }}
+        run: python3 cube_checker.py --apply
 
       # GitHub switches off schedules in a public repo after 60 days without a commit.
       # Re-enabling the workflow through the API resets that timer.

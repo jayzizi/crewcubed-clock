@@ -25,3 +25,16 @@ repository `jayzizi/crewcubed` with **Actions: Read and write**. Nothing else.
 - A failure in the crewcubed job opens or comments on the issue
   "Desktop sync with Rerun needs a person" in jayzizi/crewcubed. A canary failure opens or
   updates one issue labelled `crew-campus` there.
+
+## Cube pictures for new coworkers
+
+The platform gives a new coworker two initials. `cube_checker.py` runs on every tick and gives
+each coworker made in the last 6 hours that still has no picture a random cube from the Crew
+Cubed organization's coworker image library (never Zee, Otto, Ruby or Magnus), preferring cubes
+that workspace does not wear yet. Older coworkers are never touched, so a picture a customer
+changes or removes stays as they left it. The Template Studio workspace is skipped.
+
+It needs the secret `CREWCUBED_ORG_KEY` (the Crew Cubed organization key). Without it the step
+prints that the checker is off and passes. This repo and its logs are public: the script prints
+counts only. Tests: `python3 test_cube_checker.py`. Dry run on your machine:
+`CREWCUBED_ORG_KEY=... python3 cube_checker.py` (add `--apply` to set pictures).
