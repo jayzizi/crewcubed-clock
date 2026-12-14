@@ -12,8 +12,10 @@ RECENT = '2026-12-10T11:00:00Z'
 OLD = '2026-12-09T01:00:00Z'
 
 
-def agent(i, when, image=None):
+def agent(i, when, image=None, cube=None):
     look = {'eyes': 'googly', 'color': '#123456'}
+    if cube is not None:
+        look.update(eyes=cc.EYES[cube % 17], mouth=cc.MOUTHS[cube // 17], material='knit')
     if image:
         look['image'] = {'id': image, 'url': 'https://x/' + image}
     return {'id': i, 'name': i, 'created_at': when, 'look': look}
@@ -133,6 +135,40 @@ class CubeChecker(unittest.TestCase):
         self.assertEqual([p[1] for p in api.patches], ['start'])
         run(api, since=t(11, 10), until=t(11, 20))
         self.assertEqual(sorted(p[1] for p in api.patches), ['end', 'start'])
+
+    def test_picked_cube_gets_its_picture_whatever_its_age(self):
+        api = FakeAPI([{'id': 1, 'status': 'active'}],
+                      {'1': [agent('old', OLD, cube=2), agent('new', RECENT, cube=1)]}, self.lib)
+        n, out = run(api)
+        self.assertEqual(sorted((p[1], p[2]) for p in api.patches), [('new', 'grace'), ('old', 'leo')])
+        self.assertEqual((n['picked'], n['new']), (2, 0))
+        self.assertNotIn('Leo', out)
+
+    def test_a_new_pick_replaces_the_old_cube_picture(self):
+        api = FakeAPI([{'id': 1, 'status': 'active'}], {'1': [agent('a', OLD, 'chase', cube=2)]}, self.lib)
+        run(api)
+        self.assertEqual(api.patches, [('1', 'a', 'leo')])
+
+    def test_a_picture_that_is_not_a_cube_stays(self):
+        api = FakeAPI([{'id': 1, 'status': 'active'}], {'1': [agent('a', RECENT, 'zee', cube=2)]}, self.lib)
+        run(api)
+        self.assertEqual(api.patches, [])
+
+    def test_matching_picture_is_left_and_runs_settle(self):
+        api = FakeAPI([{'id': 1, 'status': 'active'}], {'1': [agent('a', RECENT, cube=0)]}, self.lib)
+        run(api)
+        run(api)
+        self.assertEqual(api.patches, [('1', 'a', 'chase')])
+
+    def test_pick_numbering_matches_the_app(self):
+        self.assertEqual(cc.picked_cube(agent('a', OLD, cube=39)), 'Ivy')
+        self.assertEqual(cc.picked_cube({'look': {'eyes': 'line', 'mouth': 'cat', 'material': 'knit'}}), None)
+        self.assertEqual(cc.picked_cube({'look': {'eyes': 'pill', 'mouth': 'none', 'material': 'chrome'}}), None)
+
+    def test_picked_cube_missing_from_library_falls_back(self):
+        api = FakeAPI([{'id': 1, 'status': 'active'}], {'1': [agent('a', RECENT, cube=39)]}, self.lib)
+        n, _ = run(api)
+        self.assertEqual((n['picked'], n['given']), (0, 1))
 
 
 if __name__ == '__main__':

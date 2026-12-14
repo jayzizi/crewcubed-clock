@@ -71,7 +71,8 @@ jobs:
           gh workflow run crew-cubed-campus-canary.yml -R jayzizi/crewcubed --ref dev
           echo "Asked jayzizi/crewcubed to run crew-cubed-campus-canary.yml on dev."
 
-      # A new coworker gets two initials; give it a cube from our image library instead.
+      # A new coworker gets two initials; give it a cube from our image library instead, and
+      # give a coworker whose cube was picked in the phone app that cube's picture.
       # Each coworker is handled once: this run takes the ones made after the last run that
       # finished this step started, and before this step started. The log shows counts only.
       - name: Check out the cube checker

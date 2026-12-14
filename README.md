@@ -39,6 +39,13 @@ run history, so no list of coworkers is kept anywhere. After its one turn, a pic
 customer picks, changes or removes stays as they left it. With no earlier run to go by, it takes
 the last 6 hours.
 
+A cube picked in the phone app is saved in the coworker's look (its face), not as a picture,
+and notifications and the web show only pictures. So on every run, whatever the coworker's age,
+one whose look holds a picked cube gets that cube's picture from the library, unless it wears a
+picture that is not a cube. A picked cube wins over a different cube picture, so a new pick on
+the phone shows everywhere after the next run. The numbering of the pick is copied from
+`packages/contracts/src/crew-cubed-cubes.ts` in jayzizi/crewcubed: change both together.
+
 It needs the secret `CREWCUBED_ORG_KEY` (the Crew Cubed organization key). Without it the step
 prints that the checker is off and passes. This repo and its logs are public: the script prints
 counts only. Tests: `python3 test_cube_checker.py`. Dry run on your machine:
