@@ -26,6 +26,7 @@ import datetime as dt
 import json
 import os
 import random
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -92,8 +93,15 @@ def pick(cubes, worn, rng):
     return rng.choice(fresh or cubes)
 
 
+# The API writes fractions of a second with any number of digits; Python before 3.11 (the Mac
+# mini's /usr/bin/python3) reads only 3 or 6.
 def when(s):
-    return dt.datetime.fromisoformat(s.replace('Z', '+00:00'))
+    m = re.match(r'^(.*?T\d\d:\d\d(?::\d\d)?)(?:\.(\d+))?(Z|[+-]\d\d:?\d\d)?$', s.strip())
+    if not m:
+        raise ValueError('Not a time: %r' % s)
+    base, fraction, zone = m.groups()
+    zone = '+00:00' if zone in (None, 'Z') else zone
+    return dt.datetime.fromisoformat(base + ('.' + (fraction + '000000')[:6] if fraction else '') + zone)
 
 
 def run(apply, now=None, rng=None, since=None, until=None):

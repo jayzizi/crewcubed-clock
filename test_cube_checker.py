@@ -170,6 +170,13 @@ class CubeChecker(unittest.TestCase):
         n, _ = run(api)
         self.assertEqual((n['picked'], n['given']), (0, 1))
 
+    def test_reads_every_time_the_api_writes(self):
+        utc = dt.timezone.utc
+        self.assertEqual(cc.when('2026-12-14T06:17:40.50849+00:00'), dt.datetime(2026, 12, 14, 6, 17, 40, 508490, tzinfo=utc))
+        self.assertEqual(cc.when('2026-12-14T06:17:40Z'), dt.datetime(2026, 12, 14, 6, 17, 40, tzinfo=utc))
+        self.assertEqual(cc.when('2026-12-14T06:17:40.1234567Z'), dt.datetime(2026, 12, 14, 6, 17, 40, 123456, tzinfo=utc))
+        self.assertEqual(cc.when('2026-12-14T06:17:40.5+02:00').utcoffset(), dt.timedelta(hours=2))
+
 
 if __name__ == '__main__':
     unittest.main()
